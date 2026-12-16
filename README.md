@@ -1,5 +1,11 @@
 # Exp - 6(AAI) - Solving a Stochastic Grid-World Markov Decision Process Using Value Iteration and Policy Iteration
+    # Exp - 6(AAI) - Solving a Stochastic Grid-World Markov Decision Process Using Value Iteration and Policy Iteration
 ## By Dr. N SARAVANAN, TSML006,ASSISTANT PROFESSOR,AIML,SEC
+
+```
+NAME: GURU REVANTH KUMARAVEL RADHIKA
+REG NO: 212223230065
+```
 A compact Python implementation of two dynamic-programming methods for solving a stochastic grid-world Markov decision process (MDP):
 
 - **Value Iteration**
@@ -44,7 +50,7 @@ V^{\star}(s) = R(s) + \gamma \max_{a \in A(s)} \sum_{s'} P(s' \mid s, a)V^{*}(s'
 $$
 
 ### Value iteration update
-
+```
 Value iteration repeatedly applies the Bellman optimality update until successive utility values change by less than the chosen tolerance:
 
 $$
@@ -55,140 +61,94 @@ For this program, an intended action succeeds with probability \(0.8\), while th
 
 $$
 \sum_{s'} P(s' \mid s, a)V(s') =
-0.8V(s_{\text{intended}}) +
-0.1V(s_{\text{left}}) +
-0.1V(s_{\text{right}})
-$$
-
-### Arbitrary initial policy
-
-Policy iteration begins with any valid action at each non-terminal state:
-
-$$
-\pi_0(s) \in A(s), \quad \forall s \notin \text{Terminal States}
-$$
-
-This implementation initializes the policy with `UP` for every non-terminal state.
-
-### Policy evaluation
-
-For a fixed policy \(\pi\), the utility of each state is calculated as:
-
-$$
-V^{\pi}(s) = R(s) + \gamma \sum_{s'} P(s' \mid s, \pi(s))V^{\pi}(s')
-$$
-
-### Policy improvement
-
-The policy is improved by selecting the action with the largest expected successor utility:
-
-$$
-\pi_{\text{new}}(s) =
-\arg\max_{a \in A(s)}
-\sum_{s'} P(s' \mid s, a)V^{\pi}(s')
-$$
-
-Policy evaluation and improvement repeat until the policy does not change:
-
-$$
-\pi_{\text{new}} = \pi
-$$
-
-## Grid-world configuration
-
-The environment is a 3 × 4 grid:
-
-```text
-+-------+-------+-------+--------+
-| (2,0) | (2,1) | (2,2) | Goal   |
-+-------+-------+-------+--------+
-| (1,0) | Block | (1,2) | Trap   |
-+-------+-------+-------+--------+
-| (0,0) | (0,1) | (0,2) | (0,3)  |
-+-------+-------+-------+--------+
+def get_next_state(r, c, action):
+    if action == 'UP':    return 'UP', 'LEFT', 'RIGHT'
+    if action == 'DOWN':  return 'DOWN', 'RIGHT', 'LEFT'
+    if action == 'LEFT':  return 'LEFT', 'DOWN', 'UP'
+    if action == 'RIGHT': return 'RIGHT', 'UP', 'DOWN'
 ```
 
-| Element | Details |
-| --- | --- |
-| Normal-state reward | `-0.04` |
-| Goal at `(2, 3)` | terminal state with reward `+1.0` |
-| Trap at `(1, 3)` | terminal state with reward `-1.0` |
-| Blocked cell | `(1, 1)` |
-| Discount factor | `γ = 1.0` |
-| Convergence threshold | `ε = 1e-4` |
 
-Coordinates use `(row, column)` with `(0, 0)` at the bottom-left. The displayed arrays are flipped vertically so the top row appears first.
-
-## Movement model
-
-The available actions are `UP`, `DOWN`, `LEFT`, and `RIGHT`.
-
-An intended action succeeds with probability **0.8**. With probability **0.1** each, the agent drifts to the action on its left or right. If a move would leave the grid or enter the blocked cell, the agent stays in its current state.
-
-## Requirements
-
-- Python 3.8 or newer
-- NumPy
-
-Install the dependency:
-
-```bash
-python3 -m pip install numpy
+# 4. Main Value Iteration Loop
 ```
 
-## Run
+gamma = 1.0
+epsilon = 1e-4
 
-```bash
-python3 valuePolicyIter.py
+while True:
+    U_next = np.copy(U)
+    delta = 0
+    for r in range(rows):
+        for c in range(cols):
+            if (r, c) in terminals:
+                continue
+            
+            action_values = []
+            for a in actions:
+                intended, left, right = get_action_distribution(a)
+                
+                sr_i, sc_i = get_next_state(r, c, intended)
+                sr_l, sc_l = get_next_state(r, c, left)
+                sr_r, sc_r = get_next_state(r, c, right)
+                
+                # Bellman Expectation
+                expected_utility = (0.8 * U[sr_i, sc_i] + 
+                                    0.1 * U[sr_l, sc_l] + 
+                                    0.1 * U[sr_r, sc_r])
+                action_values.append(expected_utility)
+                
+            U_next[r, c] = R[r, c] + gamma * max(action_values)
+            delta = max(delta, abs(U_next[r, c] - U[r, c]))
+            
+    U = U_next
+    if delta < epsilon:  # Threshold for convergence met
+        break
 ```
 
-By default, the script runs value iteration and prints a utility table followed by the extracted policy.
 
-Example output:
-
-```text
---- Final Utility Table ---
-[[ 0.812  0.868  0.918  1.   ]
- [ 0.762  0.796  0.66  -1.   ]
- [ 0.705  0.655  0.611  0.388]]
-
---- Extracted Policy Layout ---
-[['RIGHT' 'RIGHT' 'RIGHT' 'GOAL']
- ['UP' 'UP' 'UP' 'TRAP']
- ['UP' 'LEFT' 'LEFT' 'LEFT']]
+# 5. Extract Optimal Policy
+```
+policy = {}
+for r in range(rows):
+    for c in range(cols):
+        if (r, c) in terminals:
+            policy[(r, c)] = 'GOAL' if (r, c) == (2,3) else 'TRAP'
+            continue
+        best_action = None
+        best_val = -float('inf')
+        for a in actions:
+            intended, left, right = get_action_distribution(a)
+            sr_i, sc_i = get_next_state(r, c, intended)
+            sr_l, sc_l = get_next_state(r, c, left)
+            sr_r, sc_r = get_next_state(r, c, right)
+            val = 0.8 * U[sr_i, sc_i] + 0.1 * U[sr_l, sc_l] + 0.1 * U[sr_r, sc_r]
+            if val > best_val:
+                best_val = val
+                best_action = a
+        policy[(r, c)] = best_action
 ```
 
-### Value iteration (default)
 
-```python
-U, policy = value_iteration(gamma, epsilon)
+# 6. Format Outputs to Align with a visual 3x4 Grid Layout
+
+```
+print("--- Final Utility Table ---")
+print(np.round(np.flipud(U), 3))
+
+print("\n--- Extracted Policy Layout ---")
+p_grid = np.empty((rows, cols), dtype=object)
+for r in range(rows):
+    for c in range(cols):
+        p_grid[r, c] = policy[(r, c)]
+print(np.flipud(p_grid))
 ```
 
-Value iteration repeatedly applies the Bellman optimality update until the largest utility change is smaller than `epsilon`.
+## output
 
-### Policy iteration
 
-Comment out the value-iteration line and enable this one:
+<img width="1101" height="256" alt="image" src="https://github.com/user-attachments/assets/e2c5b098-644b-4906-9c76-49af596025fe" />
 
-```python
-U, policy = policy_iteration(gamma, epsilon)
-```
 
-Policy iteration alternates between evaluating the current policy and improving it until no action changes.
+## Result
 
-## Customize the environment
-
-Edit these values near the top of the script to experiment with other MDPs:
-
-- `rows`, `cols` — grid size
-- `R` — reward table
-- `terminals` — terminal-state coordinates
-- `gamma` — discount factor
-- `epsilon` — stopping tolerance
-- `get_next_state()` — boundaries and blocked-cell behavior
-- `get_action_distribution()` / `expected_utility()` — transition dynamics
-
-## Notes
-
-- Terminal-state utilities stay fixed at their assigned rewards.
-- The policy grid includes a label for every non-terminal coordinate, including the blocked coordinate. Since that cell cannot be entered, its displayed action is not part of the reachable environment.
+Thus, the Grid-World MDP was successfully solved using Value Iteration. The optimal utilities and policy were obtained, guiding the agent toward the goal while avoiding the trap.
